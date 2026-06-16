@@ -1,0 +1,180 @@
+
+ 
+CREATE TABLE admin (
+    id       SERIAL       NOT NULL,
+    username VARCHAR(50)  NOT NULL,
+    password VARCHAR(255) NOT NULL,
+    CONSTRAINT pk_admin          PRIMARY KEY (id),
+    CONSTRAINT uq_admin_username UNIQUE (username)
+);
+ 
+CREATE TABLE product (
+    id    SERIAL         NOT NULL,
+    name  VARCHAR(100)   NOT NULL,
+    brand VARCHAR(50)    NOT NULL,
+    price NUMERIC(12, 2) NOT NULL,
+    stock INTEGER        NOT NULL DEFAULT 0,
+    CONSTRAINT pk_product        PRIMARY KEY (id),
+    CONSTRAINT chk_product_price CHECK (price >= 0),
+    CONSTRAINT chk_product_stock CHECK (stock >= 0)
+);
+ 
+CREATE TABLE customer (
+    id      SERIAL       NOT NULL,
+    name    VARCHAR(100) NOT NULL,
+    phone   VARCHAR(20)  NULL,
+    email   VARCHAR(100) NULL,
+    address VARCHAR(255) NULL,
+    CONSTRAINT pk_customer       PRIMARY KEY (id),
+    CONSTRAINT uq_customer_email UNIQUE (email)
+);
+ 
+CREATE TABLE invoice (
+    id           SERIAL         NOT NULL,
+    customer_id  INTEGER        NOT NULL,
+    created_at   TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    total_amount NUMERIC(12, 2) NOT NULL,
+    CONSTRAINT pk_invoice          PRIMARY KEY (id),
+    CONSTRAINT fk_invoice_customer FOREIGN KEY (customer_id)
+        REFERENCES customer (id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+    CONSTRAINT chk_invoice_total   CHECK (total_amount >= 0)
+);
+ 
+CREATE TABLE invoice_detail (
+    id         SERIAL         NOT NULL,
+    invoice_id INTEGER        NOT NULL,
+    product_id INTEGER        NOT NULL,
+    quantity   INTEGER        NOT NULL,
+    unit_price NUMERIC(12, 2) NOT NULL,
+    CONSTRAINT pk_invoice_detail     PRIMARY KEY (id),
+    CONSTRAINT fk_detail_invoice     FOREIGN KEY (invoice_id)
+        REFERENCES invoice (id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,
+    CONSTRAINT fk_detail_product     FOREIGN KEY (product_id)
+        REFERENCES product (id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+    CONSTRAINT chk_detail_quantity   CHECK (quantity > 0),
+    CONSTRAINT chk_detail_unit_price CHECK (unit_price >= 0)
+);
+ 
+ 
+-- ============================================================
+-- BƯỚC 3: INSERT DỮ LIỆU (ID tường minh, tránh lỗi sequence)
+-- ============================================================
+ 
+-- ADMIN (password hash bằng Java trước khi lưu, ở đây để plain text mẫu)
+INSERT INTO admin (id, username, password) OVERRIDING SYSTEM VALUE VALUES
+    (1, 'admin', 'admin123');
+ 
+-- PRODUCT
+INSERT INTO product (id, name, brand, price, stock) OVERRIDING SYSTEM VALUE VALUES
+    (1,  'iPhone 15 Pro Max 256GB',  'Apple',   34990000, 10),
+    (2,  'iPhone 14 128GB',          'Apple',   19990000, 15),
+    (3,  'Samsung Galaxy S24 Ultra', 'Samsung', 29990000,  8),
+    (4,  'Samsung Galaxy A55',       'Samsung', 10490000, 20),
+    (5,  'Xiaomi 14 Ultra',          'Xiaomi',  23990000,  5),
+    (6,  'Xiaomi Redmi Note 13 Pro', 'Xiaomi',   7490000, 30),
+    (7,  'OPPO Find X7',             'OPPO',    18990000,  7),
+    (8,  'OPPO Reno 11',             'OPPO',     8990000, 12),
+    (9,  'Vivo V30e',                'Vivo',     7990000, 18),
+    (10, 'Realme 12 Pro+',           'Realme',   8490000, 25);
+ 
+-- CUSTOMER
+INSERT INTO customer (id, name, phone, email, address) OVERRIDING SYSTEM VALUE VALUES
+    (1, 'Nguyen Van An',  '0901234567', 'an.nguyen@gmail.com',  '12 Le Loi, Q.1, TP.HCM'),
+    (2, 'Tran Thi Binh',  '0912345678', 'binh.tran@gmail.com',  '34 Nguyen Hue, Q.1, TP.HCM'),
+    (3, 'Le Minh Cuong',  '0923456789', 'cuong.le@gmail.com',   '56 Hai Ba Trung, Q.3, TP.HCM'),
+    (4, 'Pham Thi Dung',  '0934567890', 'dung.pham@yahoo.com',  '78 Dien Bien Phu, Q.BT, TP.HCM'),
+    (5, 'Hoang Van Em',   '0945678901', 'em.hoang@outlook.com', '90 Phan Xich Long, Q.PN, TP.HCM');
+ 
+-- INVOICE
+-- Tổng tiền từng hóa đơn:
+--   HD1: 1 x 34,990,000                     = 34,990,000
+--   HD2: 1 x 29,990,000 + 1 x 7,990,000     = 37,980,000
+--   HD3: 1 x 10,490,000                      = 10,490,000
+--   HD4: 2 x 7,490,000  + 1 x 8,990,000     = 23,970,000
+--   HD5: 1 x 23,990,000                      = 23,990,000
+INSERT INTO invoice (id, customer_id, created_at, total_amount) OVERRIDING SYSTEM VALUE VALUES
+    (1, 1, '2025-01-15 10:30:00', 34990000),
+    (2, 2, '2025-01-20 14:00:00', 37980000),
+    (3, 3, '2025-02-05 09:15:00', 10490000),
+    (4, 4, '2025-02-18 16:45:00', 23970000),
+    (5, 5, '2025-03-10 11:00:00', 23990000);
+ 
+-- INVOICE_DETAIL
+INSERT INTO invoice_detail (id, invoice_id, product_id, quantity, unit_price) OVERRIDING SYSTEM VALUE VALUES
+    (1, 1,  1, 1, 34990000),   -- HD1 | iPhone 15 Pro Max x1     = 34,990,000
+    (2, 2,  3, 1, 29990000),   -- HD2 | Samsung S24 Ultra x1     = 29,990,000
+    (3, 2,  9, 1,  7990000),   -- HD2 | Vivo V30e x1             =  7,990,000
+    (4, 3,  4, 1, 10490000),   -- HD3 | Samsung A55 x1           = 10,490,000
+    (5, 4,  6, 2,  7490000),   -- HD4 | Redmi Note 13 Pro x2     = 14,980,000
+    (6, 4,  8, 1,  8990000),   -- HD4 | OPPO Reno 11 x1          =  8,990,000
+    (7, 5,  5, 1, 23990000);   -- HD5 | Xiaomi 14 Ultra x1       = 23,990,000
+ 
+ 
+-- ============================================================
+-- BƯỚC 4: RESET SEQUENCE về đúng giá trị MAX hiện tại
+--         (quan trọng: để AUTO_INCREMENT tiếp theo không bị conflict)
+-- ============================================================
+SELECT setval('admin_id_seq',          (SELECT MAX(id) FROM admin));
+SELECT setval('product_id_seq',        (SELECT MAX(id) FROM product));
+SELECT setval('customer_id_seq',       (SELECT MAX(id) FROM customer));
+SELECT setval('invoice_id_seq',        (SELECT MAX(id) FROM invoice));
+SELECT setval('invoice_detail_id_seq', (SELECT MAX(id) FROM invoice_detail));
+ 
+ 
+-- ============================================================
+-- VIEWS
+-- ============================================================
+ 
+CREATE VIEW v_invoice_full AS
+SELECT
+    i.id                      AS invoice_id,
+    i.created_at,
+    c.id                      AS customer_id,
+    c.name                    AS customer_name,
+    c.phone                   AS customer_phone,
+    p.id                      AS product_id,
+    p.name                    AS product_name,
+    p.brand,
+    d.quantity,
+    d.unit_price,
+    d.quantity * d.unit_price AS line_total,
+    i.total_amount
+FROM invoice        i
+JOIN customer       c ON c.id = i.customer_id
+JOIN invoice_detail d ON d.invoice_id = i.id
+JOIN product        p ON p.id = d.product_id;
+ 
+CREATE VIEW v_revenue_by_day AS
+SELECT
+    created_at::DATE  AS sale_date,
+    COUNT(*)          AS invoice_count,
+    SUM(total_amount) AS total_revenue
+FROM invoice
+GROUP BY created_at::DATE
+ORDER BY sale_date;
+ 
+CREATE VIEW v_revenue_by_month AS
+SELECT
+    EXTRACT(YEAR  FROM created_at)::INT AS sale_year,
+    EXTRACT(MONTH FROM created_at)::INT AS sale_month,
+    COUNT(*)                            AS invoice_count,
+    SUM(total_amount)                   AS total_revenue
+FROM invoice
+GROUP BY 1, 2
+ORDER BY 1, 2;
+ 
+CREATE VIEW v_revenue_by_year AS
+SELECT
+    EXTRACT(YEAR FROM created_at)::INT AS sale_year,
+    COUNT(*)                           AS invoice_count,
+    SUM(total_amount)                  AS total_revenue
+FROM invoice
+GROUP BY 1
+ORDER BY 1;
+ 
